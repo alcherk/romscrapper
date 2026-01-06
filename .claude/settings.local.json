@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(mkdir:*)",
+      "Bash(source .venv/bin/activate)",
+      "Bash(romscrape --help:*)",
+      "Bash(python:*)",
+      "Bash(ls:*)",
+      "Bash(romscrape:*)"
+    ]
+  }
+}
