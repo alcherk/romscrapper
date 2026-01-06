@@ -96,6 +96,8 @@ class ROMFile(BaseModel):
     normalized_name: str  # Cleaned name for matching
     platform: Platform
     size_bytes: int
+    is_archive: bool = False  # True if ROM is in ZIP archive
+    archive_internal_name: Optional[str] = None  # Original ROM name inside ZIP
 
 
 class GameMatch(BaseModel):

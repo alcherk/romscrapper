@@ -1,6 +1,7 @@
 """ROM directory scanning and discovery."""
 
 import time
+import zipfile
 from pathlib import Path
 
 from rich.console import Console
@@ -39,6 +40,7 @@ DEFAULT_ROM_EXTENSIONS = {
     ".chd",
     ".cso",
     ".pbp",
+    ".zip",  # ZIP archives containing ROMs
 }
 
 
@@ -54,6 +56,37 @@ def detect_platform(file_path: Path) -> Platform:
     """
     ext = file_path.suffix.lower()
     return EXTENSION_TO_PLATFORM.get(ext, Platform.UNKNOWN)
+
+
+def extract_rom_from_zip(zip_path: Path) -> tuple[str, Platform] | None:
+    """
+    Extract ROM information from a ZIP archive.
+
+    Args:
+        zip_path: Path to the ZIP file
+
+    Returns:
+        Tuple of (internal_rom_filename, platform) or None if no ROM found
+    """
+    try:
+        with zipfile.ZipFile(zip_path, 'r') as zf:
+            # Look for ROM files inside the ZIP
+            for filename in zf.namelist():
+                # Skip directories
+                if filename.endswith('/'):
+                    continue
+
+                # Check if this is a ROM file
+                file_ext = Path(filename).suffix.lower()
+                if file_ext in DEFAULT_ROM_EXTENSIONS and file_ext != '.zip':
+                    # Found a ROM file
+                    platform = EXTENSION_TO_PLATFORM.get(file_ext, Platform.UNKNOWN)
+                    if platform != Platform.UNKNOWN:
+                        return filename, platform
+
+        return None
+    except (zipfile.BadZipFile, Exception):
+        return None
 
 
 def scan_rom_directory(
@@ -101,21 +134,50 @@ def scan_rom_directory(
             if ext not in extensions:
                 continue
 
-            # Create ROMFile object
-            platform = detect_platform(file_path)
-            stem = file_path.stem
-            normalized = normalize_rom_name(stem, platform.value)
-            size = file_path.stat().st_size
+            # Handle ZIP archives specially
+            if ext == '.zip':
+                zip_info = extract_rom_from_zip(file_path)
+                if not zip_info:
+                    # No ROM found inside ZIP, skip
+                    continue
 
-            rom = ROMFile(
-                path=file_path,
-                filename=file_path.name,
-                stem=stem,
-                extension=ext,
-                normalized_name=normalized,
-                platform=platform,
-                size_bytes=size,
-            )
+                internal_rom_name, platform = zip_info
+
+                # Use the ZIP's stem (without .zip) for asset naming
+                stem = file_path.stem
+
+                # Normalize using the internal ROM name (without its extension)
+                internal_stem = Path(internal_rom_name).stem
+                normalized = normalize_rom_name(internal_stem, platform.value)
+                size = file_path.stat().st_size
+
+                rom = ROMFile(
+                    path=file_path,
+                    filename=file_path.name,
+                    stem=stem,
+                    extension=ext,
+                    normalized_name=normalized,
+                    platform=platform,
+                    size_bytes=size,
+                    is_archive=True,
+                    archive_internal_name=internal_rom_name,
+                )
+            else:
+                # Regular ROM file
+                platform = detect_platform(file_path)
+                stem = file_path.stem
+                normalized = normalize_rom_name(stem, platform.value)
+                size = file_path.stat().st_size
+
+                rom = ROMFile(
+                    path=file_path,
+                    filename=file_path.name,
+                    stem=stem,
+                    extension=ext,
+                    normalized_name=normalized,
+                    platform=platform,
+                    size_bytes=size,
+                )
 
             roms.append(rom)
             total_size += size

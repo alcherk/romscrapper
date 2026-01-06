@@ -16,6 +16,10 @@ STRIP_PATTERNS = [
     r"\(US\)",
     r"\(JP\)",
     r"\(UK\)",
+    r"\(U\)",  # USA (single letter)
+    r"\(E\)",  # Europe (single letter)
+    r"\(J\)",  # Japan (single letter)
+    r"\(W\)",  # World (single letter)
     r"\(France\)",
     r"\(Germany\)",
     r"\(Spain\)",
